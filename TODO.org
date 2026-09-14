@@ -406,6 +406,50 @@ Files: gamemodes/, api/src/game/mod.rs, api/src/game/room.rs
 
 ** TODO Verify accepts/requires filters + content query feed it correctly
 
+* TODO Implement linear gamemode (v1: classic/blitz/survival; millionaire deferred) :p2:runtime:gamemodes:
+:PROPERTIES:
+:ID:       quackster-41
+:END:
+
+
+The second gamemode (couples to [[id:quackster-4]]). Design locked in ADR 0005
+(docs/decisions/0005-linear-gamemode.md) and docs/data-model.md §Linear. Three
+presets ship in v1: Classic, Blitz, Survival. Millionaire is deferred — see
+ADR 0005 §Defer to v2.
+
+Architecture seams already in place:
+- api/src/data/types/game.rs declares LinearGame + LinearSource::{Questions, Pack, Filter}.
+- api/src/game/state.rs declares ModeState::Linear(Box<LinearState>) — LinearState::apply() is a todo!().
+- GridQuizRules (game.rs ~298) is the precedent for LinearRules shape.
+
+Locked decisions (ADR 0005):
+- One mode + three Rust-defined presets (LinearPreset::{Classic, Blitz, Survival}).
+- LinearRules { lives: Lives (Infinite | Count(u8)), advance_policy: AdvancePolicy (AllSubmitted | Timer | Manual) }.
+- ScoringMode gains SpeedBonus(SpeedBonus { base: u32, max_bonus: u32, curve: Linear | Step }) — shared with grid_quiz.
+- LinearSource::Questions items carry explicit value: u32. LinearSource::Pack/Filter gain optional value_ladder: Vec<u32> (positional, exhausted reuses last entry).
+- No global LinearRules.value_ladder — Millionaire sample ships as hand-curated Questions with explicit values.
+
+Deferred to v2 (ADR follow-up, last sub-TODO): player_scope: single_selected (Millionaire); on_wrong: LosePoints/AwardOthers (penalty/roguelike); per-player streak counter; Manual advance policy in a preset; Pack/Filter in a preset.
+
+Spec: docs/decisions/0005-linear-gamemode.md (decisions), docs/data-model.md §Linear (data shape).
+Files: api/src/data/types/game.rs, api/src/data/validate/, api/src/game/presets.rs (new), api/src/game/state.rs, api/src/game/room.rs, api/src/game/mod.rs, data/games/presets/*.yaml (new), src/routes/room/+page.svelte, src/lib/components/game/*.svelte.
+
+** TODO Add Rust types + validators: LinearRules, Lives, AdvancePolicy, SpeedBonus, SpeedBonusCurve, QuestionValue (api/src/data/types/game.rs). Extend ScoringMode with SpeedBonus variant. Extend LinearSource::{Questions, Pack, Filter} with value fields. Validators: lives range (Count 1..=255), advance_policy per scoring_mode compatibility, value_ladder non-empty + monotonic + length ≤ 32, LinearSource::Questions items carry value. Regenerate ts-rs bindings.
+
+** TODO Create api/src/game/presets.rs with LinearPreset::{Classic, Blitz, Survival}; ts-rs export for UI preset tiles.
+
+** TODO Add sample data: data/games/presets/{classic,blitz,survival}.yaml. Author the Millionaire Sample Pack as LinearSource::Questions with the canonical 10-rung ladder (100/200/500/1k/2k/5k/10k/50k/250k/1M) ready for the v2 preset.
+
+** TODO Implement LinearState + apply() in state.rs (replace todo!()): advance_policy (AllSubmitted with timer fallback), per-player lives tracking, elimination at 0. Reuses judgment log (ADR 0002) for score derivation.
+
+** TODO Arm sleep_until(deadline) in room.rs select! for question timer + linear timeout-forfeit (auto-verdict on judgment log per ADR 0002). Couples to [[id:quackster-2]] sub-TODO "Timer: arm sleep_until(deadline) in the select! loop".
+
+** TODO Extract Gamemode trait; Linear impl alongside GridQuiz (couples to [[id:quackster-4]]).
+
+** TODO Frontend: linear phase components (Lobby / QuestionOpen / Reveal / GameOver) + preset tile row in room-create UI; ts-rs bindings populated.
+
+** TODO ADR follow-up: player_scope: single_selected + Millionaire preset, on_wrong: LosePoints/AwardOthers (penalty/roguelike), per-player streak counter. Per ADR 0005 §Open questions for v2.
+
 * TODO new-question scaffolding script :p3:tooling:
 :PROPERTIES:
 :ID:       quackster-5

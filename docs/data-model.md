@@ -600,6 +600,122 @@ The board builder deduplicates across the whole board (no question appears
 twice) and shuffles with a deterministic seed (`mulberry32` PRNG) so boards
 are reproducible given the same seed.
 
+## Linear
+
+Linear mode plays a single sequence of questions in order — no board to pick
+from. It is the runtime shape Kahoot-style and Millionaire-style games share.
+Linear is **one mode** with `LinearRules` for linear-specific knobs and a
+small set of **Rust-defined presets** (`LinearPreset::{Classic, Blitz,
+Survival}`) that compose the same axes into recognizable gameplay.
+Millionaire is deferred to v2 — see ADR 0005 for the rationale and the open
+questions list.
+
+### LinearRules
+
+Per-mode rules (mirror of `GridQuizRules`). Authored on each `GameEntry`
+whose `mode.kind` is `linear`.
+
+```yaml
+games:
+  - title: Round 1
+    rules:
+      buzz_policy: open_floor
+      scoring_mode: all_grade
+      lockout_policy: this_question
+      steal_policy: round_limited
+      judge: auto
+      question_timer_secs: 30
+      answer_timer_secs: 15
+    mode:
+      kind: linear
+      linear_rules:
+        lives: infinite           # infinite | count(<u8>)
+        advance_policy: all_submitted  # all_submitted | timer | manual
+      questions:
+        questions:
+          - { id: q_capital_france_paris, value: 100 }
+          - { id: q_moon_landing_year, value: 200 }
+          - { id: q_ww1_events_order, value: 300 }
+```
+
+- `lives` — how many wrong answers a player can give before elimination.
+  `infinite` for classic and blitz; `count(3)` for survival. Reaching zero
+  eliminates the player, or ends the session when only one remains.
+- `advance_policy` — when the question phase ends. `all_submitted` (advance
+  when every player has submitted or the timer fires) is the default for
+  v1 presets — a missing submit must not stall the room. `timer` is
+  timer-only; `manual` is reserved for a future host-controlled preset.
+  No v1 preset uses `manual`.
+
+### Value source
+
+Per-question point value (the analog of grid_quiz's cell value). Where it
+lives depends on the source:
+
+| Source                                     | Value assignment                                                |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| `LinearSource::Questions`                  | Every item carries explicit `value: u32`. Validator requires it. |
+| `LinearSource::Pack`                       | Optional `value_ladder: Vec<u32>` — positional, exhausted reuses last entry. |
+| `LinearSource::Filter`                     | Same as `Pack`.                                                  |
+
+The ladder is positional and contained to the source — there is no global
+`LinearRules.value_ladder`. Authoring a "Millionaire Sample Pack" is
+hand-curated `LinearSource::Questions` with explicit values; the v2
+millionaire preset reads them.
+
+### Scoring extension
+
+`ScoringMode` (shared between grid_quiz and linear) gains:
+
+```rust
+pub enum ScoringMode {
+    FirstCorrect,
+    AllGrade,
+    ClosestWins,
+    SpeedBonus(SpeedBonus),  // NEW
+}
+
+pub struct SpeedBonus {
+    pub base: u32,
+    pub max_bonus: u32,
+    pub curve: SpeedBonusCurve,  // Linear | Step
+}
+```
+
+`SpeedBonus` bundles an AllGrade-style award with a time multiplier — the
+"every correct answerer scores, fastest gets more" shape. `Blitz` is the
+first preset to enable it. Speed-bonus is not linear-only — a grid_quiz
+preset could award extra points to the first buzzer using the same variant.
+
+### Presets
+
+`LinearPreset` is a Rust enum declared alongside the runtime
+(`api/src/game/presets.rs`). Three variants ship in v1, each returning a
+`LinearGame` template with a sample data file under `data/games/presets/`:
+
+| Preset    | Scoring                                            | Lives    | Advance        |
+| --------- | -------------------------------------------------- | -------- | -------------- |
+| `Classic` | `AllGrade`                                         | infinite | `all_submitted` |
+| `Blitz`   | `SpeedBonus { base: 500, max_bonus: 500, curve: Linear }` | infinite | `all_submitted` |
+| `Survival` | `AllGrade`                                       | count(3) | `all_submitted` |
+
+`ts-rs` exports the preset enum for the UI preset tile row. YAML authoring
+stays open — any author may hand-roll a `LinearGame` without a preset;
+manifest validation applies equally.
+
+### Deferred to v2
+
+- **`player_scope: single_selected`** — the millionaire mechanic (mod picks
+  floored player; others spectate or aid). No v1 preset needs it; lands with
+  the millionaire preset in a follow-up ADR.
+- **Penalty / roguelike / streak scoring** — would extend the scoring
+  grammar with `on_wrong: LosePoints`, `on_wrong_others: GainPoints`, and a
+  per-player streak counter. Listed as open questions in ADR 0005 with the
+  minimum shape each would need.
+- **`LinearSource::Pack` / `LinearSource::Filter` in a preset** — the data
+  layer supports them; no v1 preset uses them. Adds when a content need
+  surfaces.
+
 ## Packs
 
 A pack composes questions from three sources, in this evaluation order:
