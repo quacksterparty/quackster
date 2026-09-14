@@ -5,11 +5,13 @@
 	let {
 		draft,
 		activeCell,
-		onSelectCell
+		onSelectCell,
+		onOpenFilter
 	}: {
 		draft: CurateDraft;
 		activeCell: { categoryIdx: number; point: number } | null;
 		onSelectCell: (c: { categoryIdx: number; point: number } | null) => void;
+		onOpenFilter: (categoryIdx: number) => void;
 	} = $props();
 
 	const board = $derived(
@@ -27,6 +29,37 @@
 	const cols = $derived(
 		board ? `6rem repeat(${board.categories.length}, minmax(8rem, 1fr)) 5rem` : ''
 	);
+
+	// Inline-edit state for category names. Single editable at a time; tracker
+	// just needs the index. The input controls its own draft text.
+	let editingCategoryIdx = $state<number | null>(null);
+	let editingName = $state('');
+
+	function startEditCategory(idx: number, currentName: string) {
+		editingCategoryIdx = idx;
+		editingName = currentName;
+	}
+
+	function commitEdit() {
+		if (editingCategoryIdx === null || !board) {
+			editingCategoryIdx = null;
+			return;
+		}
+		const idx = editingCategoryIdx;
+		const cat = board.categories[idx];
+		const trimmed = editingName.trim();
+		const clash = trimmed
+			? board.categories.some((c, i) => i !== idx && c.name === trimmed)
+			: false;
+		if (trimmed && !clash && cat && trimmed !== cat.name) {
+			pool.renameGridCategory(draft.id, idx, trimmed);
+		}
+		editingCategoryIdx = null;
+	}
+
+	function cancelEdit() {
+		editingCategoryIdx = null;
+	}
 
 	function addCategory() {
 		pool.addGridCategory(draft.id);
@@ -61,17 +94,63 @@
 			<!-- Header row: corner + categories + add-category -->
 			<div class="brow head">
 				<div></div>
-				{#each board.categories as cat (cat.name)}
+				{#each board.categories as cat, ci (cat.name)}
+					{@const hasFilter = !!(cat.pack_ref || cat.filter)}
 					<div class="bcell head cat">
-						<span class="cat-name">{cat.name}</span>
+						<div class="cat-head">
+							{#if editingCategoryIdx === ci}
+								<input
+									class="cat-name-input"
+									type="text"
+									bind:value={editingName}
+									aria-label="Rename category"
+									onblur={commitEdit}
+									onkeydown={(e) => {
+										if (e.key === 'Enter') {
+											e.preventDefault();
+											(e.currentTarget as HTMLInputElement).blur();
+										} else if (e.key === 'Escape') {
+											e.preventDefault();
+											cancelEdit();
+										}
+									}}
+								/>
+							{:else}
+								<button
+									type="button"
+									class="cat-name"
+									title="Rename category"
+									aria-label="Rename category {cat.name}"
+									onclick={() => startEditCategory(ci, cat.name)}
+								>
+									{cat.name}
+								</button>
+							{/if}
+							<button
+								class="rm"
+								title="Remove category"
+								aria-label="Remove category {cat.name}"
+								onclick={() => {
+									removeCategory(cat.name);
+								}}>✕</button
+							>
+						</div>
+						<!-- Filter action lives inside the header cell, full width with a
+						     dashed border. Always present — even direct cats can be converted
+						     to filter-driven. -->
 						<button
-							class="rm"
-							title="Remove category"
-							aria-label="Remove category {cat.name}"
-							onclick={() => {
-								removeCategory(cat.name);
-							}}>✕</button
+							class="cat-filter"
+							class:has-filter={hasFilter}
+							aria-label={hasFilter
+								? `Edit filter for ${cat.name}`
+								: `Add filter to ${cat.name}`}
+							onclick={(e) => {
+								e.stopPropagation();
+								onOpenFilter(ci);
+							}}
 						>
+							{#if hasFilter}⚙ filter{:else}+ filter{/if}
+						</button>
 					</div>
 				{/each}
 				<button class="bcell head add" onclick={addCategory}>+ Category</button>
@@ -94,22 +173,37 @@
 					{#each board.categories as cat, ci (cat.name)}
 						{@const cell = cat.questions[p]}
 						{@const q = cell ? pool.getQuestion(cell.questionId) : null}
+						{@const locked = !!(cat.pack_ref || cat.filter)}
+						{@const isSelected =
+							activeCell !== null &&
+							activeCell.categoryIdx === ci &&
+							activeCell.point === p}
 						<button
-							class="bcell"
-							class:filled={!!cell}
-							class:complete={q ? q.answer : false}
-							class:selected={activeCell !== null &&
-								activeCell.categoryIdx === ci &&
-								activeCell.point === p}
+							class={[
+								'bcell',
+								!!cell && 'filled',
+								locked && 'locked',
+								(q ? q.answer : false) && 'complete',
+								isSelected && 'selected'
+							]}
+							disabled={locked}
 							onclick={() => {
+								if (locked) {
+									onOpenFilter(ci);
+									return;
+								}
 								onSelectCell({ categoryIdx: ci, point: p });
 							}}
-							title={q ? `${q.id} · ${q.prompt}` : 'Empty — pick or create a question'}
+							title={locked
+								? `Filter-driven — click to edit filter`
+								: q
+									? `${q.id} · ${q.prompt}`
+									: 'Empty — pick or create a question'}
 						>
-							{#if q}
+							{#if !locked && q}
 								<span class="qid">{q.id}</span>
 								<span class="qp">{q.prompt}</span>
-							{:else}
+							{:else if !locked}
 								<span class="empty">+</span>
 							{/if}
 						</button>
@@ -186,8 +280,43 @@
 	}
 	.bcell.head.cat {
 		text-align: left;
-		align-items: flex-start;
-		padding-right: 1.5rem;
+		align-items: stretch;
+		justify-content: flex-start;
+		padding: var(--space-2);
+		gap: var(--space-2);
+	}
+	.cat-head {
+		display: flex;
+		width: 100%;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+	.cat-filter {
+		display: block;
+		width: 100%;
+		padding: 4px 6px;
+		font-family: var(--font-body);
+		font-size: calc(0.7rem * var(--font-scale));
+		color: var(--color-text-muted);
+		background: transparent;
+		border: 1px dashed var(--border-color);
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+		text-align: center;
+	}
+	.cat-filter:hover {
+		border-color: var(--color-primary);
+		color: var(--color-primary);
+		background: var(--bg-primary);
+	}
+	.cat-filter.has-filter {
+		border-style: solid;
+		border-color: var(--color-warning);
+		color: var(--color-warning);
+	}
+	.cat-filter.has-filter:hover {
+		background: color-mix(in srgb, var(--color-warning) 10%, transparent);
 	}
 	.bcell.add {
 		color: var(--color-text-muted);
@@ -211,6 +340,17 @@
 	.bcell.complete {
 		background: color-mix(in srgb, var(--color-success) 8%, var(--bg-primary));
 	}
+	.bcell.locked {
+		cursor: not-allowed;
+		background: repeating-linear-gradient(
+			45deg,
+			color-mix(in srgb, var(--color-warning) 6%, var(--bg-primary)),
+			color-mix(in srgb, var(--color-warning) 6%, var(--bg-primary)) 6px,
+			var(--bg-primary) 6px,
+			var(--bg-primary) 12px
+		);
+		opacity: 0.85;
+	}
 	.bcell.selected {
 		outline: 2px solid var(--color-primary);
 		outline-offset: -2px;
@@ -219,6 +359,32 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		max-width: 100%;
+		min-width: 0;
+		flex: 1;
+		text-align: left;
+		background: transparent;
+		border: 1px solid transparent;
+		border-radius: var(--radius-sm);
+		padding: 1px 4px;
+		font-family: inherit;
+		font-weight: inherit;
+		color: inherit;
+		cursor: text;
+	}
+	.cat-name:hover {
+		border-color: var(--border-color);
+	}
+	.cat-name-input {
+		flex: 1;
+		min-width: 0;
+		padding: 1px 4px;
+		border: 1px solid var(--color-primary);
+		border-radius: var(--radius-sm);
+		background: var(--bg-primary);
+		color: var(--color-text);
+		font-family: inherit;
+		font-weight: inherit;
+		font-size: inherit;
 	}
 	.rm {
 		position: absolute;

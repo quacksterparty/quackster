@@ -87,9 +87,6 @@
 
 	const progress = $derived(draft && mode ? mode.computeProgress(draft) : 0);
 	const statusLine = $derived(draft && mode ? mode.statusLine(draft) : '');
-	const cellLabel = $derived(
-		draft && mode && activeCell !== null ? mode.cellLabel(activeCell, draft) : ''
-	);
 </script>
 
 <div class="preview-body">
@@ -147,7 +144,7 @@
 				{#if question.choices}
 					<ul class="dbg-choices">
 						{#each question.choices as c (c.id)}
-							<li class:correct={c.correct}>
+							<li class={c.correct ? 'correct' : ''}>
 								{c.correct ? '✓' : '✗'}
 								{c.text || '—'}
 							</li>

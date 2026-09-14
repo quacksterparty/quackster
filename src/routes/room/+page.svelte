@@ -78,7 +78,7 @@
 		const room = await unwrap(api.room.create({ game_id: selectedGame }), () =>
 			toast.error(m.common_error_generic())
 		);
-		if (room) await goto(`/room/${room.join_code}`);
+		if (room) await goto(resolve(`/room/${room.join_code}`, {}));
 	}
 </script>
 
@@ -91,11 +91,13 @@
 				<input bind:value={query} placeholder={m.room_search_placeholder()} />
 			</label>
 			<div class="density" role="group" aria-label={m.room_density_label()}>
-				<button class:active={density === 'comfy'} onclick={() => (density = 'comfy')}
-					>{m.room_density_comfy()}</button
+				<button
+					class={density === 'comfy' ? 'active' : ''}
+					onclick={() => (density = 'comfy')}>{m.room_density_comfy()}</button
 				>
-				<button class:active={density === 'compact'} onclick={() => (density = 'compact')}
-					>{m.room_density_compact()}</button
+				<button
+					class={density === 'compact' ? 'active' : ''}
+					onclick={() => (density = 'compact')}>{m.room_density_compact()}</button
 				>
 			</div>
 			<Button variant="primary" size="sm" onclick={() => goto(resolve('/curate', {}))}>
@@ -118,13 +120,16 @@
 				<h3>{m.room_facet_modes()}</h3>
 				<ul>
 					<li>
-						<button class:active={!modeFilter} onclick={() => (modeFilter = null)}>
+						<button class={!modeFilter ? 'active' : ''} onclick={() => (modeFilter = null)}>
 							<span>{m.room_filter_all()}</span><span class="ct">{games.length}</span>
 						</button>
 					</li>
 					{#each allModes as mode (mode)}
 						<li>
-							<button class:active={modeFilter === mode} onclick={() => (modeFilter = mode)}>
+							<button
+								class={modeFilter === mode ? 'active' : ''}
+								onclick={() => (modeFilter = mode)}
+							>
 								<span>{mode.replace('_', ' ')}</span><span class="ct">{counts.mode(mode)}</span>
 							</button>
 						</li>
@@ -136,8 +141,7 @@
 				<div class="tag-cloud">
 					{#each allTags as t (t.id)}
 						<button
-							class="tag"
-							class:active={selectedSubjects.includes(t.id)}
+							class={['tag', selectedSubjects.includes(t.id) && 'active']}
 							onclick={() => {
 								toggleSubject(t.id);
 							}}
@@ -163,7 +167,7 @@
 				{:else if filtered.length === 0}
 					<p class="empty">{m.room_no_games_match()}</p>
 				{:else}
-					<div class="grid" class:compact={density === 'compact'}>
+					<div class={['grid', density === 'compact' && 'compact']}>
 						{#each filtered as g (g.id)}
 							<GameCard
 								game={g}

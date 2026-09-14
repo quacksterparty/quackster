@@ -6,11 +6,13 @@
 	let {
 		draft,
 		activeCell,
-		onSelectCell
+		onSelectCell,
+		onOpenFilter: _onOpenFilter
 	}: {
 		draft: CurateDraft;
 		activeCell: number | null;
 		onSelectCell: (cell: number | null) => void;
+		onOpenFilter: (categoryIdx: number) => void;
 	} = $props();
 
 	// Narrow once so the template can use `board.items` without repeated checks.
@@ -54,7 +56,7 @@
 		<ol class="slots" bind:this={listEl}>
 			{#each board.items as slot, i (i)}
 				{@const q = slot ? pool.getQuestion(slot.questionId) : null}
-				<li class="slot" class:selected={activeCell === i} class:filled={!!slot} data-idx={i}>
+				<li class={['slot', activeCell === i && 'selected', !!slot && 'filled']} data-idx={i}>
 					<button
 						class="slot-main"
 						onclick={() => {

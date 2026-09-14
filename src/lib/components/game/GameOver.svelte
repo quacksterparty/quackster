@@ -21,7 +21,7 @@
 
 	<ol class="standings">
 		{#each standings as [name, p], i (name)}
-			<li class="row" class:you={name === room.player} class:dim={!p.connected}>
+			<li class={['row', name === room.player && 'you', !p.connected && 'dim']}>
 				<span class="rank">{i + 1}</span>
 				<PlayerAvatar {name} size="lg" />
 				<span class="name">{name}</span>

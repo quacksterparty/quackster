@@ -86,7 +86,7 @@
 		<li>
 			<div class="item">
 				<div class="i-head">
-					<code class="i-id" class:draft={isDraftId(q.id)}>{q.id}</code>
+					<code class={['i-id', isDraftId(q.id) && 'draft']}>{q.id}</code>
 					<span class="badge">{q.kind}</span>
 					<span class="badge">{q.defaultLang}</span>
 					{#if showRefs && q.status === 'referenced'}

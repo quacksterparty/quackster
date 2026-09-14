@@ -16,6 +16,14 @@ export function newDraftQuestionId(): string {
 	return `q_draft_${s}`;
 }
 
+/** Mint a fresh draft ID for a new game/quiz — same placeholder scheme as
+ *  questions: `game_draft_<rand6>` until the curator names it via QuizHeaderDialog. */
+export function newDraftGameId(): string {
+	let s = '';
+	for (let i = 0; i < 6; i++) s += RAND6[Math.floor(Math.random() * RAND6.length)] ?? '';
+	return `game_draft_${s}`;
+}
+
 /** Slugify free-form text into a safe ID suffix. */
 export function slugify(input: string): string {
 	return input

@@ -19,6 +19,8 @@ export interface GamemodeDescriptor<TCell = unknown> {
 		draft: CurateDraft;
 		activeCell: TCell | null;
 		onSelectCell: (cell: TCell | null) => void;
+		/** Open the per-category filter dialog (column click on filter-driven cats). */
+		onOpenFilter: (categoryIdx: number) => void;
 	}>;
 
 	/** Factory for a fresh empty board of this mode. */

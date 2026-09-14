@@ -12,6 +12,7 @@
 	import { currentLocale, themeLabel } from '$lib/i18n.svelte';
 	import { room } from '$lib/room.svelte';
 	import { getSecret, setSecret, clearSecret } from '$lib/secret';
+	import { onMount } from 'svelte';
 
 	let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -30,8 +31,8 @@
 	let secretConfigured = $state(false);
 
 	// localStorage is browser-only — adapter-static pre-renders without it.
-	// Read the real value on mount so the placeholder / Clear button reflect it.
-	$effect(() => {
+	// Read on mount so the placeholder / Clear button reflect the real state.
+	onMount(() => {
 		secretInput = getSecret() ?? '';
 		secretConfigured = getSecret() !== null;
 	});

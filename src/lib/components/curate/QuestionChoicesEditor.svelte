@@ -45,8 +45,7 @@
 			{#each question.choices as c, i (c.id)}
 				<li class="ch">
 					<button
-						class="ch-correct"
-						class:on={c.correct}
+						class={['ch-correct', c.correct && 'on']}
 						aria-label={c.correct ? 'Mark as incorrect' : 'Mark as correct'}
 						onclick={() => {
 							toggleCorrect(i);

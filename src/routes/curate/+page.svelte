@@ -5,6 +5,8 @@
 	import QuestionEditor from '$lib/components/curate/QuestionEditor.svelte';
 	import PreviewPane from '$lib/components/curate/PreviewPane.svelte';
 	import QuestionPicker from '$lib/components/curate/QuestionPicker.svelte';
+	import CategoryFilterDialog from '$lib/components/curate/CategoryFilterDialog.svelte';
+	import QuizHeaderDialog from '$lib/components/curate/QuizHeaderDialog.svelte';
 	import { toast } from '$lib/toast.svelte';
 
 	let activeDraftId = $state(pool.drafts[0]?.id ?? '');
@@ -13,6 +15,21 @@
 	let activeCell = $state<unknown>(null);
 	let activeQuestionId = $state<string | null>(null);
 	let pickerOpen = $state(false);
+	let filterCategoryIdx = $state<number | null>(null);
+	let filterOpen = $state(false);
+	let quizEditOpen = $state(false);
+
+	function openQuizEdit() {
+		quizEditOpen = true;
+	}
+
+	function newQuiz() {
+		const d = pool.createDraft('grid_quiz');
+		activeDraftId = d.id;
+		activeCell = null;
+		activeQuestionId = null;
+		toast.success(`Created ${d.id} — Save all to persist to disk`);
+	}
 
 	// Load from the backend on mount. The store starts empty until the first
 	// fetch resolves — the template renders the loading/error state below.
@@ -42,6 +59,12 @@
 		activeCell = c;
 	}
 
+	function openFilter(categoryIdx: number) {
+		filterCategoryIdx = categoryIdx;
+		filterOpen = true;
+		// No activeCell — filter dialog doesn't pick a cell.
+	}
+
 	function openPicker() {
 		if (activeCell === null) return;
 		pickerOpen = true;
@@ -58,17 +81,18 @@
 		activeQuestionId = qid;
 	}
 
-	function changeMode(next: ModeId) {
-		if (!draft || draft.board.mode === next) return;
+	function changeMode(next: ModeId): boolean {
+		if (!draft || draft.board.mode === next) return true;
 		// Wipes the board on swap — confirm before clobbering any work.
 		const ok = confirm(
 			`Switching to ${next} will clear this draft's board (categories/questions). Continue?`
 		);
-		if (!ok) return;
+		if (!ok) return false;
 		pool.setDraftMode(activeDraftId, next);
 		activeCell = null;
 		activeQuestionId = null;
 		toast.success(`Mode switched to ${next}`);
+		return true;
 	}
 
 	function validate() {
@@ -92,7 +116,7 @@
 	<title>Curate — Quackster</title>
 </svelte:head>
 
-<div class="page">
+<div class="header-wrap">
 	<ActionBar
 		{activeDraftId}
 		loading={pool.loading}
@@ -100,12 +124,15 @@
 		dirtyQuestions={pool.dirtyQuestions}
 		dirtyDrafts={pool.dirtyDrafts}
 		saving={pool.saving}
-		onModeChange={changeMode}
 		onSelectDraft={selectDraft}
 		onNewQuestion={newQuestion}
+		onNewQuiz={newQuiz}
 		onValidate={validate}
 		onSaveAll={saveAll}
+		onEditQuiz={openQuizEdit}
 	/>
+</div>
+<div class="page">
 	{#if !pool.loaded}
 		<div class="status">
 			{#if pool.loadError}
@@ -119,7 +146,12 @@
 			{/if}
 		</div>
 	{:else if BoardComponent && draft}
-		<BoardComponent {draft} {activeCell} onSelectCell={selectCell} />
+		<BoardComponent
+			{draft}
+			{activeCell}
+			onSelectCell={selectCell}
+			onOpenFilter={openFilter}
+		/>
 		<div class="body">
 			<QuestionEditor
 				{activeDraftId}
@@ -140,7 +172,23 @@
 	<QuestionPicker bind:open={pickerOpen} {activeDraftId} {activeCell} {onPicked} />
 {/if}
 
+{#if filterCategoryIdx !== null}
+	<CategoryFilterDialog
+		bind:open={filterOpen}
+		draftId={activeDraftId}
+		categoryIdx={filterCategoryIdx}
+	/>
+{/if}
+
+{#if quizEditOpen}
+	<QuizHeaderDialog bind:open={quizEditOpen} draftId={activeDraftId} onChangeMode={changeMode} />
+{/if}
+
+
 <style>
+	.header-wrap {
+		margin-bottom: var(--space-2);
+	}
 	.page {
 		display: flex;
 		flex-direction: column;

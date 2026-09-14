@@ -1,5 +1,5 @@
 import BoardCanvas from '$lib/components/curate/BoardCanvas.svelte';
-import { pool } from '$lib/data/pool.svelte';
+import { pool, countFilledCells } from '$lib/data/pool.svelte';
 import type { CurateDraft, GridQuizBoard } from '$lib/wire';
 import type { GamemodeDescriptor } from './types';
 
@@ -8,10 +8,16 @@ export interface GridQuizCell {
 	point: number;
 }
 
-const POINTS_PER_CATEGORY = 5;
-
 function isGrid(draft: CurateDraft): draft is CurateDraft & { board: GridQuizBoard } {
 	return draft.board.mode === 'grid_quiz';
+}
+
+/** Per-cat point count derived from the cat[0] keyset — same assumption used
+ *  in `pool.gridQuizProgress`. Cats share points by construction (addGridPoint
+ *  updates every cat atomically), so this matches reality. */
+function pointsPerCat(board: GridQuizBoard): number {
+	if (board.categories.length === 0) return 0;
+	return Object.keys(board.categories[0]!.questions).length;
 }
 
 export const gridQuiz: GamemodeDescriptor<GridQuizCell> = {
@@ -23,12 +29,12 @@ export const gridQuiz: GamemodeDescriptor<GridQuizCell> = {
 	computeProgress(draft) {
 		if (!isGrid(draft)) return 0;
 		const board = draft.board;
-		const total = board.categories.length * POINTS_PER_CATEGORY;
+		const cats = board.categories.length;
+		const ppc = pointsPerCat(board);
+		const total = cats * ppc;
 		let filled = 0;
 		for (const c of board.categories) {
-			for (const p of Object.keys(c.questions)) {
-				if (c.questions[+p]) filled++;
-			}
+			filled += countFilledCells(c, ppc);
 		}
 		return total ? filled / total : 0;
 	},
@@ -40,13 +46,18 @@ export const gridQuiz: GamemodeDescriptor<GridQuizCell> = {
 	},
 	statusLine(draft) {
 		if (!isGrid(draft)) return '';
-		const cats = draft.board.categories.length;
-		const total = cats * POINTS_PER_CATEGORY;
-		const filled = draft.board.categories.reduce(
-			(acc, c) => acc + Object.values(c.questions).filter(Boolean).length,
-			0
-		);
-		return `${cats} categories · ${filled}/${total} cells`;
+		const board = draft.board;
+		const cats = board.categories.length;
+		const ppc = pointsPerCat(board);
+		const total = cats * ppc;
+		let filled = 0;
+		let filtered = 0;
+		for (const c of board.categories) {
+			filled += countFilledCells(c, ppc);
+			if (c.pack_ref || c.filter) filtered++;
+		}
+		const filterPart = filtered > 0 ? ` · ${filtered} random` : '';
+		return `${cats} categories · ${filled}/${total} cells${filterPart}`;
 	},
 	cellLabel(cell, draft) {
 		if (!isGrid(draft) || !cell) return '';

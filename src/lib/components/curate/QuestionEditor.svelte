@@ -56,7 +56,7 @@
 			{/if}
 			{#if question}
 				<div class="id-row">
-					<code class="qid" class:draft={isDraftId(question.id)}>{question.id}</code>
+					<code class={['qid', isDraftId(question.id) && 'draft']}>{question.id}</code>
 					{#if isDraftId(question.id)}
 						<span
 							class="badge-draft"

@@ -6,17 +6,15 @@
 	import { toast } from '$lib/toast.svelte';
 
 	let svg = $state('');
-	let url = $state('');
 
 	const code = $derived(room.code);
+	const url = $derived(code ? `${window.location.origin}/room/${code}` : '');
 
 	$effect(() => {
-		if (!code) {
+		if (!url) {
 			svg = '';
-			url = '';
 			return;
 		}
-		url = `${window.location.origin}/room/${code}`;
 		void QRCode.toString(url, {
 			type: 'svg',
 			margin: 1,

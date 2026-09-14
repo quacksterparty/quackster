@@ -20,6 +20,7 @@ import type {
 	OrderItem
 } from '$lib/bindings/Questions';
 import type { GameConfig as ApiGameConfig, GameMode } from '$lib/bindings/GameConfigs';
+import type { PackFilter as ApiPackFilter } from '$lib/bindings/Packs';
 import type { Tag as ApiTag } from '$lib/bindings/Tags';
 
 // ── curate-local types (what the components use) ───────────────────────────
@@ -35,9 +36,26 @@ export interface BoardCellRef {
 	variant?: QuestionVariant | undefined;
 }
 
+/** Mirror of `PackFilter` — only the fields the curate UI cares about. */
+export interface BoardFilter {
+	tags_all?: string[] | undefined;
+	tags_any?: string[] | undefined;
+	tags_none?: string[] | undefined;
+	kinds?: ('text' | 'numeric' | 'order')[] | undefined;
+	limit?: number | undefined;
+}
+
 export interface BoardCategory {
 	name: string;
 	questions: Record<number, BoardCellRef | null>;
+	/** Pack source. Mutually exclusive with `filter` at the wire level; both
+	 *  can coexist with explicit `questions` if a curator mixes sources. */
+	pack_ref?: string | null;
+	filter?: BoardFilter | null;
+	/** Randomize toggle: when true, persist filter/pack_ref to YAML so the
+	 *  runtime resolves random matching questions. When false, the filter
+	 *  is curate-only metadata — strip on save, leaving any explicit cells. */
+	randomize?: boolean;
 }
 
 export interface GridQuizBoard {
@@ -79,6 +97,7 @@ export type DraftStatus = 'incomplete' | 'unsaved_changes' | 'saved' | 'invalid'
 export interface CurateDraft {
 	id: string;
 	title: string;
+	description?: string;
 	language: 'de' | 'en';
 	audience: 'kids' | 'family' | 'adult' | 'expert';
 	status: DraftStatus;
@@ -230,7 +249,19 @@ export function wireToDraft(g: ApiGameConfig): CurateDraft {
 				for (const p of gridMode.board.points) {
 					if (!(p in questions)) questions[p] = null;
 				}
-				return { name: cat.name, questions };
+				const pack_ref = cat.pack_ref ?? null;
+				const filter = cat.filter
+					? {
+							tags_all: cat.filter.tags_all ?? undefined,
+							tags_any: cat.filter.tags_any ?? undefined,
+							tags_none: cat.filter.tags_none ?? undefined,
+							kinds: cat.filter.kinds ?? undefined,
+							limit: cat.filter.limit ?? undefined
+						}
+					: null;
+				// Default randomize=true when the cat has a filter/pack; false otherwise.
+				const randomize = !!(pack_ref || filter);
+				return { name: cat.name, questions, pack_ref, filter, randomize };
 			})
 		};
 	} else if (first?.mode.kind === 'linear' && first.mode.questions.source === 'questions') {
@@ -245,6 +276,7 @@ export function wireToDraft(g: ApiGameConfig): CurateDraft {
 	return {
 		id: g.id,
 		title: g.title,
+		description: g.description ?? '',
 		language: 'en',
 		audience: 'family',
 		status: g.status === 'draft' ? 'incomplete' : 'saved',
@@ -373,16 +405,24 @@ export function draftToWire(d: CurateDraft): ApiGameConfig {
 					grid_rules: { picker_mode: 'winner_picks', reveal_auto_advance_secs: null },
 					board: {
 						points: collectPoints(d.board),
-						categories: d.board.categories.map((cat) => ({
-							name: cat.name,
-							question_ids: Object.fromEntries(
-								Object.entries(cat.questions)
-									.filter(([, cell]) => cell !== null)
-									.map(([p, cell]) => [p, { id: cell!.questionId, variant: null }])
-							),
-							pack_ref: null,
-							filter: null
-						})),
+						categories: d.board.categories.map((cat) => {
+							const catFilter = cat.filter ?? null;
+							const catPack = cat.pack_ref ?? null;
+							// Randomize OFF → filter is curate-only; strip on save so the wire
+							// stays authoritative and runtime falls back to question_ids.
+							const writeFilter = cat.randomize ? catFilter : null;
+							const writePack = cat.randomize ? catPack : null;
+							return {
+								name: cat.name,
+								question_ids: Object.fromEntries(
+									Object.entries(cat.questions)
+										.filter(([, cell]) => cell !== null)
+										.map(([p, cell]) => [p, { id: cell!.questionId, variant: null }])
+								),
+								pack_ref: writePack,
+								filter: writeFilter as ApiPackFilter | null
+							};
+						}),
 						difficulty_map: null
 					}
 				}
@@ -397,7 +437,7 @@ export function draftToWire(d: CurateDraft): ApiGameConfig {
 	return {
 		id: d.id,
 		title: d.title,
-		description: '',
+		description: d.description ?? '',
 		auto_advance: false,
 		games: [
 			{

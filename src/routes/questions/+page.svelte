@@ -52,7 +52,7 @@
 				<header class="d-head">
 					<div>
 						<div class="kicker">Question</div>
-						<code class="d-id" class:draft={isDraftId(selected.id)}>{selected.id}</code>
+						<code class={['d-id', isDraftId(selected.id) && 'draft']}>{selected.id}</code>
 					</div>
 					<Button size="sm" onclick={editInCurate}>Edit in curate →</Button>
 				</header>
@@ -89,7 +89,7 @@
 						<h3>Choices</h3>
 						<ul class="choices">
 							{#each selected.choices as c (c.id)}
-								<li class:correct={c.correct}>{c.text || '—'}</li>
+								<li class={c.correct ? 'correct' : ''}>{c.text || '—'}</li>
 							{/each}
 						</ul>
 					</section>
@@ -119,8 +119,7 @@
 
 {#snippet selectedBadge(q: PoolQuestion)}
 	<button
-		class="select-btn"
-		class:active={selectedId === q.id}
+		class={['select-btn', selectedId === q.id && 'active']}
 		onclick={() => (selectedId = q.id)}
 		aria-pressed={selectedId === q.id}>View →</button
 	>

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { pool } from '$lib/data/pool.svelte';
 	import { formatRelative } from '$lib/wire';
-	import { listGamemodes, type ModeId } from '$lib/gamemodes';
 	import Button from '../Button.svelte';
 
 	let {
@@ -13,9 +12,10 @@
 		saving = false,
 		onSelectDraft,
 		onNewQuestion,
+		onNewQuiz,
 		onValidate,
 		onSaveAll,
-		onModeChange
+		onEditQuiz
 	}: {
 		activeDraftId: string;
 		loading?: boolean;
@@ -25,9 +25,10 @@
 		saving?: boolean;
 		onSelectDraft: (id: string) => void;
 		onNewQuestion: () => void;
+		onNewQuiz: () => void;
 		onValidate: () => void;
 		onSaveAll: () => void;
-		onModeChange: (mode: ModeId) => void;
+		onEditQuiz: () => void;
 	} = $props();
 
 	const draft = $derived(pool.getDraft(activeDraftId));
@@ -58,19 +59,12 @@
 				<option value={d.id}>{d.title}</option>
 			{/each}
 		</select>
-		<select
-			class="select"
-			aria-label="Gamemode"
-			title="Gamemode"
-			value={draft?.board.mode ?? 'grid_quiz'}
-			onchange={(e) => {
-				onModeChange((e.target as HTMLSelectElement).value as ModeId);
-			}}
+		<Button variant="ghost" size="sm" onclick={onNewQuiz} disabled={loading}
+			>+ New quiz</Button
 		>
-			{#each listGamemodes() as g (g.id)}
-				<option value={g.id}>{g.title}</option>
-			{/each}
-		</select>
+		<Button variant="ghost" size="sm" onclick={onEditQuiz} disabled={loading || !draft}
+			>✎ Edit quiz</Button
+		>
 		<span class="meta">
 			<span class="status status-{draft?.status ?? 'incomplete'}">●</span>
 			{statusLabel}
@@ -125,10 +119,13 @@
 	.meta {
 		color: var(--color-text-muted);
 		font-size: calc(0.8rem * var(--font-scale));
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
 	}
 	.status {
 		font-size: 0.6em;
-		margin-right: 2px;
+		line-height: 1;
 	}
 	.status-saved {
 		color: var(--color-success);
