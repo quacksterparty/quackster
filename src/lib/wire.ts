@@ -19,7 +19,7 @@ import type {
 	NumericVariants,
 	OrderItem
 } from '$lib/bindings/Questions';
-import type { GameConfig as ApiGameConfig, GameMode } from '$lib/bindings/GameConfigs';
+import type { GameConfig as ApiGameConfig, GameMode, ScoringMode } from '$lib/bindings/GameConfigs';
 import type { PackFilter as ApiPackFilter } from '$lib/bindings/Packs';
 import type { Tag as ApiTag } from '$lib/bindings/Tags';
 
@@ -106,7 +106,7 @@ export interface CurateDraft {
 	do_not_delete?: boolean | undefined;
 	board: DraftBoard;
 	/** Only the three rules the UI exposes — full set sent on save. */
-	rules: { buzz_policy: string; scoring_mode: string; judge: string };
+	rules: { buzz_policy: string; scoring_mode: ScoringMode; judge: string };
 	/** True for drafts we created locally and haven't POSTed yet. */
 	pendingCreate?: boolean | undefined;
 }
@@ -267,7 +267,10 @@ export function wireToDraft(g: ApiGameConfig): CurateDraft {
 	} else if (first?.mode.kind === 'linear' && first.mode.questions.source === 'questions') {
 		board = {
 			mode: 'linear',
-			items: first.mode.questions.question_ids.map((id) => ({ questionId: id }))
+			items: (first.mode.questions.items ?? []).map((it) => ({
+				questionId: it.id,
+				value: it.value
+			}))
 		};
 	} else {
 		// Pack / filter sources — curate-local can't render those yet. Start empty linear.
@@ -285,7 +288,7 @@ export function wireToDraft(g: ApiGameConfig): CurateDraft {
 		board,
 		rules: {
 			buzz_policy: first?.rules.buzz_policy ?? 'open_floor',
-			scoring_mode: first?.rules.scoring_mode ?? 'first_correct',
+			scoring_mode: first?.rules.scoring_mode ?? ({ kind: 'first_correct' } as const),
 			judge: first?.rules.judge ?? 'auto'
 		}
 	};
@@ -428,9 +431,12 @@ export function draftToWire(d: CurateDraft): ApiGameConfig {
 				}
 			: {
 					kind: 'linear',
+					linear_rules: { lives: 'infinite', advance_policy: 'all_submitted' },
 					questions: {
 						source: 'questions',
-						question_ids: d.board.items.filter((i) => i !== null).map((i) => i!.questionId)
+						items: d.board.items
+							.filter((i) => i !== null)
+							.map((i) => ({ id: i!.questionId, value: 100 }))
 					}
 				};
 
@@ -445,8 +451,7 @@ export function draftToWire(d: CurateDraft): ApiGameConfig {
 				rules: {
 					buzz_policy: d.rules
 						.buzz_policy as ApiGameConfig['games'][number]['rules']['buzz_policy'],
-					scoring_mode: d.rules
-						.scoring_mode as ApiGameConfig['games'][number]['rules']['scoring_mode'],
+					scoring_mode: d.rules.scoring_mode,
 					lockout_policy: 'none',
 					steal_policy: 'none',
 					judge: d.rules.judge as ApiGameConfig['games'][number]['rules']['judge'],

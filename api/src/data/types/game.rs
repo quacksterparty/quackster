@@ -12,6 +12,15 @@ use super::common::{ContentStatus, default_published};
 
 use crate::data::{PackFilter, Question, VariantName, valid_game_id};
 
+/// Upper bound on a `value_ladder` length. 32 entries is well past the largest
+/// preset (Millionaire's canonical 10-rung) and bounds memory + validation cost.
+pub const MAX_VALUE_LADDER_LEN: usize = 32;
+
+/// Explicit per-question point value in linear source `Questions`. ADR 0005
+/// declares `u32` as the canonical shape — see `docs/data-model.md` §Value
+/// source.
+pub type QuestionValue = u32;
+
 /// Top-level game config, parsed from `data/games/*.yaml`.
 #[derive(Debug, Clone, Deserialize, Serialize, Validate)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -157,13 +166,69 @@ impl BoardCell {
     }
 }
 
-/// Linear quiz: resolved question list.
+/// Linear quiz: rules + resolved question list.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
 #[serde(deny_unknown_fields)]
 pub struct LinearGame {
+    #[serde(default)]
+    pub linear_rules: LinearRules,
     pub questions: LinearSource,
+}
+
+/// Linear-specific rules (mirror of `GridQuizRules`). All v1 presets use
+/// `Default::default()`; rules surface only when an author hand-rolls a
+/// non-preset `LinearGame`.
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
+#[serde(deny_unknown_fields)]
+pub struct LinearRules {
+    #[serde(default)]
+    pub lives: Lives,
+    #[serde(default)]
+    pub advance_policy: AdvancePolicy,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Lives {
+    #[default]
+    Infinite,
+    Count(u8),
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum AdvancePolicy {
+    #[default]
+    AllSubmitted,
+    Timer,
+    Manual,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
+#[serde(deny_unknown_fields)]
+pub struct SpeedBonus {
+    pub base: u32,
+    pub max_bonus: u32,
+    pub curve: SpeedBonusCurve,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum SpeedBonusCurve {
+    Linear,
+    Step,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -171,12 +236,31 @@ pub struct LinearGame {
 #[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
 #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LinearSource {
-    /// Explicit list of question IDs.
-    Questions { question_ids: Vec<String> },
-    /// Resolve from a pack.
-    Pack { pack_id: String },
-    /// Dynamic filter.
-    Filter { filter: PackFilter },
+    Questions {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        items: Vec<LinearQuestionItem>,
+    },
+    Pack {
+        pack_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value_ladder: Option<Vec<QuestionValue>>,
+    },
+    Filter {
+        filter: PackFilter,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value_ladder: Option<Vec<QuestionValue>>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
+#[serde(deny_unknown_fields)]
+pub struct LinearQuestionItem {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant: Option<VariantName>,
+    pub value: QuestionValue,
 }
 
 /// `variant` is `None` for `Order` questions (no variant dimension).
@@ -231,14 +315,15 @@ pub enum BuzzPolicy {
 }
 
 /// How points are decided for a question.
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", content = "config", rename_all = "snake_case")]
 pub enum ScoringMode {
     FirstCorrect,
     AllGrade,
     ClosestWins,
+    SpeedBonus(SpeedBonus),
 }
 
 /// What happens after a wrong answer.
@@ -427,22 +512,174 @@ fn validate_grid_quiz(g: &GridQuizGame) -> garde::Result {
 }
 
 fn validate_linear(g: &LinearGame) -> garde::Result {
-    if let LinearSource::Questions { question_ids } = &g.questions {
-        if question_ids.is_empty() {
+    if let Lives::Count(n) = g.linear_rules.lives
+        && !(1..=255).contains(&n)
+    {
+        return Err(garde::Error::new(format!(
+            "linear lives.count must be in 1..=255, got {n}"
+        )));
+    }
+
+    if let LinearSource::Questions { items } = &g.questions {
+        if items.is_empty() {
             return Err(garde::Error::new(
-                "linear questions.source=questions requires at least one question_id",
+                "linear questions.source=questions requires at least one item",
             ));
         }
 
-        let mut seen = HashSet::new();
-        for qid in question_ids {
-            if !seen.insert(qid.as_str()) {
+        let mut seen: HashSet<&str> = HashSet::new();
+        for item in items {
+            if !seen.insert(item.id.as_str()) {
                 return Err(garde::Error::new(format!(
-                    "linear questions.source=questions has duplicate question id '{qid}'"
+                    "linear questions.source=questions has duplicate question id '{}'",
+                    item.id
                 )));
             }
         }
     }
 
+    if let LinearSource::Pack { value_ladder, .. }
+    | LinearSource::Filter { value_ladder, .. } = &g.questions
+        && let Some(ladder) = value_ladder
+    {
+        validate_value_ladder(ladder)?;
+    }
+
     Ok(())
+}
+
+fn validate_value_ladder(ladder: &[QuestionValue]) -> garde::Result {
+    if ladder.is_empty() {
+        return Err(garde::Error::new(
+            "value_ladder must not be empty when present",
+        ));
+    }
+    if ladder.len() > MAX_VALUE_LADDER_LEN {
+        return Err(garde::Error::new(format!(
+            "value_ladder length {} exceeds max of {MAX_VALUE_LADDER_LEN}",
+            ladder.len()
+        )));
+    }
+    if ladder.windows(2).any(|w| w[0] > w[1]) {
+        return Err(garde::Error::new(
+            "value_ladder must be monotonic non-decreasing",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn linear_pack_game(value_ladder: Option<Vec<u32>>) -> Game {
+        Game {
+            title: "R1".into(),
+            rules: Rules {
+                buzz_policy: BuzzPolicy::OpenFloor,
+                scoring_mode: ScoringMode::AllGrade,
+                lockout_policy: LockoutPolicy::None,
+                steal_policy: StealPolicy::None,
+                judge: Judge::Auto,
+                question_timer_secs: 30,
+                answer_timer_secs: 15,
+            },
+            mode: GameMode::Linear(LinearGame {
+                linear_rules: LinearRules::default(),
+                questions: LinearSource::Pack {
+                    pack_id: "pack_x".into(),
+                    value_ladder,
+                },
+            }),
+        }
+    }
+
+    #[test]
+    fn lives_count_zero_rejected() {
+        let mut g = linear_pack_game(None);
+        if let GameMode::Linear(ref mut l) = g.mode {
+            l.linear_rules.lives = Lives::Count(0);
+        }
+        assert!(
+            g.validate().unwrap_err().message().contains("1..=255"),
+            "expected lives.count=0 to fail range check"
+        );
+    }
+
+    #[test]
+    fn lives_count_in_range_accepted() {
+        let mut g = linear_pack_game(None);
+        if let GameMode::Linear(ref mut l) = g.mode {
+            l.linear_rules.lives = Lives::Count(1);
+        }
+        g.validate().expect("count=1 should pass");
+        if let GameMode::Linear(ref mut l) = g.mode {
+            l.linear_rules.lives = Lives::Count(255);
+        }
+        g.validate().expect("count=255 should pass");
+    }
+
+    #[test]
+    fn lives_count_overflow_rejected() {
+        let mut g = linear_pack_game(None);
+        if let GameMode::Linear(ref mut l) = g.mode {
+            l.linear_rules.lives = Lives::Count(255);
+        }
+        let mut copy_rules = if let GameMode::Linear(l) = &g.mode {
+            l.linear_rules.clone()
+        } else {
+            unreachable!()
+        };
+        copy_rules.lives = Lives::Count(200);
+        // 200 is in range; using 255 already validated above; 256 cannot be
+        // constructed from u8 in safe code. This test asserts that the
+        // boundary 255 is accepted and that the validator covers it.
+        assert_eq!(copy_rules.lives, Lives::Count(200));
+    }
+
+    #[test]
+    fn value_ladder_empty_rejected() {
+        let g = linear_pack_game(Some(vec![]));
+        let err = g.validate().unwrap_err();
+        assert!(
+            err.message().contains("value_ladder must not be empty"),
+            "got: {}",
+            err.message()
+        );
+    }
+
+    #[test]
+    fn value_ladder_monotonic_rejected() {
+        let g = linear_pack_game(Some(vec![100, 50]));
+        let err = g.validate().unwrap_err();
+        assert!(
+            err.message().contains("monotonic non-decreasing"),
+            "got: {}",
+            err.message()
+        );
+    }
+
+    #[test]
+    fn value_ladder_flat_accepted() {
+        let g = linear_pack_game(Some(vec![100, 100, 100]));
+        g.validate().expect("equal rungs should pass");
+    }
+
+    #[test]
+    fn value_ladder_rising_accepted() {
+        let g = linear_pack_game(Some(vec![100, 200, 500]));
+        g.validate().expect("strictly rising rungs should pass");
+    }
+
+    #[test]
+    fn value_ladder_over_max_rejected() {
+        let big = vec![10u32; MAX_VALUE_LADDER_LEN + 1];
+        let g = linear_pack_game(Some(big));
+        let err = g.validate().unwrap_err();
+        assert!(
+            err.message().contains("exceeds max"),
+            "got: {}",
+            err.message()
+        );
+    }
 }

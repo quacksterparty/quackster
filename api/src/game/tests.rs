@@ -30,7 +30,8 @@ games:
   - title: Round 1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: this_question
       steal_policy: round_limited
       judge: auto

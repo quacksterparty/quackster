@@ -350,9 +350,9 @@ fn category_tag_ids(cat: &BoardCategory, questions: &Registry<Question>) -> std:
 
 fn linear_tag_ids(g: &crate::data::LinearGame, questions: &Registry<Question>) -> std::collections::BTreeSet<String> {
     let mut set: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    if let LinearSource::Questions { question_ids } = &g.questions {
-        for qid in question_ids {
-            if let Some(entry) = questions.get(qid) {
+    if let LinearSource::Questions { items } = &g.questions {
+        for item in items {
+            if let Some(entry) = questions.get(&item.id) {
                 set.extend(entry.item.tags().iter().cloned());
             }
         }
@@ -378,7 +378,7 @@ fn entry_question_count(game: &crate::data::Game) -> Option<u32> {
             Some(n)
         }
         GameMode::Linear(g) => match &g.questions {
-            LinearSource::Questions { question_ids } => Some(question_ids.len() as u32),
+            LinearSource::Questions { items } => Some(items.len() as u32),
             LinearSource::Pack { .. } | LinearSource::Filter { .. } => None,
         },
     }
@@ -583,7 +583,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -591,7 +592,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_dummy]
+        items: [{ id: q_dummy, value: 100 }]
 "#;
 
     const DRAFT_GAME: &str = r#"
@@ -603,7 +604,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -611,7 +613,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_dummy]
+        items: [{ id: q_dummy, value: 100 }]
 "#;
 
     const Q_DUMMY: &str = r#"
@@ -722,14 +724,14 @@ games:
                 "title": "R1",
                 "rules": {
                     "buzz_policy": "open_floor",
-                    "scoring_mode": "first_correct",
+                    "scoring_mode": { "kind": "first_correct" },
                     "lockout_policy": "none",
                     "steal_policy": "none",
                     "judge": "auto"
                 },
                 "mode": {
                     "kind": "linear",
-                    "questions": { "source": "questions", "question_ids": ["q_dummy"] }
+                    "questions": { "source": "questions", "items": [{"id": "q_dummy", "value": 100}] }
                 }
             }]
         });
@@ -1000,7 +1002,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -1024,7 +1027,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -1043,7 +1047,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -1051,6 +1056,6 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_one, q_two]
+        items: [{ id: q_one, value: 100 }, { id: q_two, value: 100 }]
 "#;
 }

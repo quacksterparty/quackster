@@ -207,7 +207,7 @@ fn pack_dependents(data: &Dataset, id: &str) -> Vec<Dependent> {
                     .categories
                     .iter()
                     .any(|c| c.pack_ref.as_deref() == Some(id)),
-                GameMode::Linear(l) => matches!(l.questions, LinearSource::Pack { ref pack_id } if pack_id == id),
+                GameMode::Linear(l) => matches!(l.questions, LinearSource::Pack { ref pack_id, .. } if pack_id == id),
             };
             if matches {
                 hit = true;
@@ -480,7 +480,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto

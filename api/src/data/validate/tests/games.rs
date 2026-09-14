@@ -12,7 +12,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -47,7 +48,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -73,7 +75,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto

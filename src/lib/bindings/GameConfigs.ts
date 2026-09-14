@@ -2,6 +2,8 @@
 import type { ContentStatus, VariantName } from "./Common";
 import type { PackFilter } from "./Packs";
 
+export type AdvancePolicy = "all_submitted" | "timer" | "manual";
+
 export type Board = { difficulty_map?: { [key in number]: Array<string> } | null, points: Array<number>, categories: Array<BoardCategory>, };
 
 export type BoardCategory = { name: string, question_ids?: { [key in number]: BoardCell } | null, pack_ref?: string | null, filter?: PackFilter | null, };
@@ -46,11 +48,22 @@ reveal_auto_advance_secs?: number | null, };
 export type Judge = "auto" | "moderator";
 
 /**
- * Linear quiz: resolved question list.
+ * Linear quiz: rules + resolved question list.
  */
-export type LinearGame = { questions: LinearSource, };
+export type LinearGame = { linear_rules: LinearRules, questions: LinearSource, };
 
-export type LinearSource = { "source": "questions", question_ids: Array<string>, } | { "source": "pack", pack_id: string, } | { "source": "filter", filter: PackFilter, };
+export type LinearQuestionItem = { id: string, variant?: VariantName | null, value: number, };
+
+/**
+ * Linear-specific rules (mirror of `GridQuizRules`). All v1 presets use
+ * `Default::default()`; rules surface only when an author hand-rolls a
+ * non-preset `LinearGame`.
+ */
+export type LinearRules = { lives: Lives, advance_policy: AdvancePolicy, };
+
+export type LinearSource = { "source": "questions", items?: Array<LinearQuestionItem>, } | { "source": "pack", pack_id: string, value_ladder?: Array<number> | null, } | { "source": "filter", filter: PackFilter, value_ladder?: Array<number> | null, };
+
+export type Lives = "infinite" | { "count": number };
 
 /**
  * What happens after a wrong answer.
@@ -71,7 +84,11 @@ export type Rules = { buzz_policy: BuzzPolicy, scoring_mode: ScoringMode, lockou
 /**
  * How points are decided for a question.
  */
-export type ScoringMode = "first_correct" | "all_grade" | "closest_wins";
+export type ScoringMode = { "kind": "first_correct" } | { "kind": "all_grade" } | { "kind": "closest_wins" } | { "kind": "speed_bonus", "config": SpeedBonus };
+
+export type SpeedBonus = { base: number, max_bonus: number, curve: SpeedBonusCurve, };
+
+export type SpeedBonusCurve = "linear" | "step";
 
 /**
  * After wrong answer, does floor reopen?

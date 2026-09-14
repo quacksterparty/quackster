@@ -45,8 +45,9 @@ fn loads_valid_linear_game_config() {
             assert!(matches!(game.rules.scoring_mode, ScoringMode::AllGrade));
             assert!(matches!(game.rules.steal_policy, StealPolicy::None));
             match &g.questions {
-                LinearSource::Questions { question_ids } => {
-                    assert_eq!(question_ids.as_slice(), &["q_alpha_one"]);
+                LinearSource::Questions { items } => {
+                    assert_eq!(items.len(), 1);
+                    assert_eq!(items[0].id, "q_alpha_one");
                 }
                 _ => panic!("expected Questions source"),
             }
@@ -67,7 +68,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -104,7 +106,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -134,7 +137,8 @@ games:
   - title: R1
     rules:
       buzz_policy: broadcast
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -142,7 +146,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_alpha_one]
+        items: [{ id: q_alpha_one, value: 100 }]
 "#,
     )]);
     assert!(
@@ -164,7 +168,8 @@ games:
   - title: R1
     rules:
       buzz_policy: broadcast
-      scoring_mode: all_grade
+      scoring_mode:
+        kind: all_grade
       lockout_policy: none
       steal_policy: open_floor
       judge: auto
@@ -172,7 +177,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_alpha_one]
+        items: [{ id: q_alpha_one, value: 100 }]
 "#,
     )]);
     assert!(ds.issues.iter().any(|i| i.message.contains("steal_policy")));
@@ -206,7 +211,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -234,7 +240,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -269,7 +276,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -277,7 +285,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_alpha_one]
+        items: [{ id: q_alpha_one, value: 100 }]
 "#,
     )]);
     assert!(
@@ -299,7 +307,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -309,7 +318,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_alpha_one]
+        items: [{ id: q_alpha_one, value: 100 }]
 "#,
     )]));
     assert!(ds.issues.iter().any(|i| {
@@ -330,7 +339,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -365,7 +375,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -401,7 +412,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -435,7 +447,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -443,12 +456,12 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_alpha_one, q_alpha_one]
+        items: [{ id: q_alpha_one, value: 100 }, { id: q_alpha_one, value: 100 }]
 "#,
     )]));
     assert!(ds.issues.iter().any(|i| {
         i.message
-            .contains("has duplicate question id 'q_alpha_one'")
+            .contains("linear questions.source=questions has duplicate question id 'q_alpha_one'")
     }));
 }
 
@@ -464,7 +477,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto

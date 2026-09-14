@@ -245,8 +245,8 @@ fn question_dependents(data: &Dataset, id: &str) -> Vec<Dependent> {
                     }
                 }
                 GameMode::Linear(l) => {
-                    if let LinearSource::Questions { question_ids } = &l.questions
-                        && question_ids.iter().any(|q| q == id)
+                    if let LinearSource::Questions { items } = &l.questions
+                        && items.iter().any(|item| item.id == id)
                     {
                         hit = true;
                         break;
@@ -701,7 +701,8 @@ games:
   - title: R1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -709,7 +710,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_pub]
+        items: [{ id: q_pub, value: 100 }]
 "#;
 
     #[tokio::test]

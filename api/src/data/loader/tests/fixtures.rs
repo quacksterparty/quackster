@@ -6,7 +6,8 @@ games:
   - title: Round 1
     rules:
       buzz_policy: open_floor
-      scoring_mode: first_correct
+      scoring_mode:
+        kind: first_correct
       lockout_policy: this_question
       steal_policy: round_limited
       judge: auto
@@ -32,7 +33,8 @@ games:
   - title: Round 1
     rules:
       buzz_policy: broadcast
-      scoring_mode: all_grade
+      scoring_mode:
+        kind: all_grade
       lockout_policy: none
       steal_policy: none
       judge: auto
@@ -42,7 +44,7 @@ games:
       kind: linear
       questions:
         source: questions
-        question_ids: [q_alpha_one]
+        items: [{ id: q_alpha_one, value: 100 }]
 "#;
 
 pub(super) const VALID_QUESTION_TWO: &str = r#"

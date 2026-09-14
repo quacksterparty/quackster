@@ -434,21 +434,48 @@ Deferred to v2 (ADR follow-up, last sub-TODO): player_scope: single_selected (Mi
 Spec: docs/decisions/0005-linear-gamemode.md (decisions), docs/data-model.md §Linear (data shape).
 Files: api/src/data/types/game.rs, api/src/data/validate/, api/src/game/presets.rs (new), api/src/game/state.rs, api/src/game/room.rs, api/src/game/mod.rs, data/games/presets/*.yaml (new), src/routes/room/+page.svelte, src/lib/components/game/*.svelte.
 
-** TODO Add Rust types + validators: LinearRules, Lives, AdvancePolicy, SpeedBonus, SpeedBonusCurve, QuestionValue (api/src/data/types/game.rs). Extend ScoringMode with SpeedBonus variant. Extend LinearSource::{Questions, Pack, Filter} with value fields. Validators: lives range (Count 1..=255), advance_policy per scoring_mode compatibility, value_ladder non-empty + monotonic + length ≤ 32, LinearSource::Questions items carry value. Regenerate ts-rs bindings.
+Phased into seven handoffs under =/tmp/quackster-41-prompts/= (see =00-README.md=). Each
+phase is a trackable sub-TODO with a prompt file the agent picks up cold.
 
-** TODO Create api/src/game/presets.rs with LinearPreset::{Classic, Blitz, Survival}; ts-rs export for UI preset tiles.
+** DONE Phase 1 — Data foundation :p2:runtime:                              :PROMPT: /tmp/quackster-41-prompts/01-data-foundation.md
+CLOSED: [2026-09-14 Mon 18:40]
+- LinearRules, Lives, AdvancePolicy, SpeedBonus, SpeedBonusCurve, QuestionValue in =api/src/data/types/game.rs=
+- Extend ScoringMode with SpeedBonus variant
+- Extend LinearSource::{Questions, Pack, Filter} with value fields
+- Validators: lives range (Count 1..=255), advance_policy per scoring_mode compatibility, value_ladder non-empty + monotonic + length ≤ 32, LinearSource::Questions items carry value
+- Regenerate ts-rs bindings
 
-** TODO Add sample data: data/games/presets/{classic,blitz,survival}.yaml. Author the Millionaire Sample Pack as LinearSource::Questions with the canonical 10-rung ladder (100/200/500/1k/2k/5k/10k/50k/250k/1M) ready for the v2 preset.
+** TODO Phase 2 — Presets + sample data :p2:runtime:                          :PROMPT: /tmp/quackster-41-prompts/02-presets-and-samples.md
+- =api/src/game/presets.rs= with LinearPreset::{Classic, Blitz, Survival}; ts-rs export
+- =data/games/presets/{classic,blitz,survival}.yaml= sample configs
+- Millionaire Sample Pack as LinearSource::Questions with canonical 10-rung ladder (100/200/500/1k/2k/5k/10k/50k/250k/1M), ready for v2 preset
 
-** TODO Implement LinearState + apply() in state.rs (replace todo!()): advance_policy (AllSubmitted with timer fallback), per-player lives tracking, elimination at 0. Reuses judgment log (ADR 0002) for score derivation.
+** TODO Phase 3 — Runtime core :p2:runtime:                                   :PROMPT: /tmp/quackster-41-prompts/03-runtime-core.md
+- LinearState + apply() in =api/src/game/state.rs= (replace =todo!()=)
+- advance_policy (AllSubmitted with timer fallback)
+- Per-player lives tracking, elimination at 0
+- Reuses judgment log (ADR 0002) for score derivation
 
-** TODO Arm sleep_until(deadline) in room.rs select! for question timer + linear timeout-forfeit (auto-verdict on judgment log per ADR 0002). Couples to [[id:quackster-2]] sub-TODO "Timer: arm sleep_until(deadline) in the select! loop".
+** TODO Phase 4 — Timer arm + linear timeout-forfeit :p2:runtime:            :PROMPT: /tmp/quackster-41-prompts/04-timer-and-forfeit.md
+- =sleep_until(deadline)= arm in room.rs =select!= for question timer
+- Linear timeout-forfeit: auto-verdict on judgment log per ADR 0002
+- Couples to [[id:quackster-2]] sub-TODO "Timer: arm sleep_until(deadline) in the select! loop"
 
-** TODO Extract Gamemode trait; Linear impl alongside GridQuiz (couples to [[id:quackster-4]]).
+** TODO Phase 5 — Gamemode trait extraction :p2:runtime:                      :PROMPT: /tmp/quackster-41-prompts/05-gamemode-trait.md
+- Extract =Gamemode= trait, Linear impl alongside GridQuiz
+- Couples to [[id:quackster-4]]
+- Land only after Phase 3 (linear runtime exists) so the trait earns its keep
 
-** TODO Frontend: linear phase components (Lobby / QuestionOpen / Reveal / GameOver) + preset tile row in room-create UI; ts-rs bindings populated.
+** TODO Phase 6 — Frontend :p2:frontend:                                      :PROMPT: /tmp/quackster-41-prompts/06-frontend.md
+- Linear phase components (Lobby / QuestionOpen / Reveal / GameOver) under =src/lib/components/game/=
+- Preset tile row in room-create UI (=src/routes/room/+page.svelte= or split)
+- ts-rs bindings populated from Phase 1
 
-** TODO ADR follow-up: player_scope: single_selected + Millionaire preset, on_wrong: LosePoints/AwardOthers (penalty/roguelike), per-player streak counter. Per ADR 0005 §Open questions for v2.
+** TODO Phase 7 — v2 ADR follow-up :p3:docs:                                  :PROMPT: /tmp/quackster-41-prompts/07-v2-adr-followup.md
+- New ADR (0006?) for v2 axes: player_scope: single_selected + Millionaire preset
+- =on_wrong: LosePoints= / =AwardOthers= (penalty / roguelike)
+- Per-player streak counter
+- Per ADR 0005 §Open questions for v2 — does not block v1 ship
 
 * TODO new-question scaffolding script :p3:tooling:
 :PROPERTIES:

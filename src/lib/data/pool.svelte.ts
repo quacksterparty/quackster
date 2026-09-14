@@ -368,7 +368,7 @@ class PoolStore {
 				mode === 'grid_quiz'
 					? ({ mode: 'grid_quiz', categories: [] } as GridQuizBoard)
 					: ({ mode: 'linear', items: [] } as LinearBoard),
-			rules: { buzz_policy: 'first_buzz', scoring_mode: 'classic', judge: 'auto' },
+			rules: { buzz_policy: 'open_floor', scoring_mode: { kind: 'first_correct' }, judge: 'auto' },
 			pendingCreate: true
 		};
 		this.drafts.push(d);

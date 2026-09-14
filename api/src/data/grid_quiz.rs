@@ -148,12 +148,12 @@ pub fn resolve_linear(
     use rand::seq::SliceRandom;
     let mut rng = StdRng::seed_from_u64(seed);
     let mut ids: Vec<String> = match source {
-        LinearSource::Questions { question_ids } => question_ids.clone(),
-        LinearSource::Pack { pack_id } => {
+        LinearSource::Questions { items } => items.iter().map(|i| i.id.clone()).collect(),
+        LinearSource::Pack { pack_id, .. } => {
             let mut cache = PackCache::new();
             resolve_pack(ds, &mut cache, pack_id)
         }
-        LinearSource::Filter { filter } => query_pool(ds, filter),
+        LinearSource::Filter { filter, .. } => query_pool(ds, filter),
     };
     if !allow_youtube {
         ids.retain(|qid| !has_youtube_media(ds, qid));

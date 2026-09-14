@@ -61,20 +61,21 @@ pub(super) fn check_game_refs(ds: &Dataset, issues: &mut Vec<LoadIssue>) {
                     }
                 }
                 GameMode::Linear(g) => match &g.questions {
-                    LinearSource::Questions { question_ids } => {
-                        for qid in question_ids {
-                            if !ds.questions.contains_key(qid) {
+                    LinearSource::Questions { items } => {
+                        for item in items {
+                            if !ds.questions.contains_key(&item.id) {
                                 issues.push(LoadIssue::msg(
                                     &entry.file,
                                     format!(
-                                        "game '{}' entry[{game_idx}] references unknown question '{qid}'",
-                                        gc.id
+                                        "game '{}' entry[{game_idx}] references unknown question '{id}'",
+                                        gc.id,
+                                        id = item.id
                                     ),
                                 ));
                             }
                         }
                     }
-                    LinearSource::Pack { pack_id } => {
+                    LinearSource::Pack { pack_id, .. } => {
                         if !ds.packs.contains_key(pack_id) {
                             issues.push(LoadIssue::msg(
                                 &entry.file,
@@ -85,7 +86,7 @@ pub(super) fn check_game_refs(ds: &Dataset, issues: &mut Vec<LoadIssue>) {
                             ));
                         }
                     }
-                    LinearSource::Filter { filter } => {
+                    LinearSource::Filter { filter, .. } => {
                         let ctx = format!("game '{}' entry[{game_idx}] linear filter", gc.id);
                         super::check_filter_tags(ds, filter, &entry.file, &ctx, issues);
                     }
