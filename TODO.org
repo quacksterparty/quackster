@@ -452,7 +452,7 @@ CLOSED: [2026-09-14 Mon 18:35]
 - Millionaire Sample Pack deferred (user said don't ship v1 sample; v2 preset owns it)
 - Phase 1 follow-up: =Lives::Count(u8)= → =Lives::Count { count: u8 }= with internal tagging so serde-yaml 0.9 round-trips inside =GameMode::Linear= internally-tagged parent; =wire.ts= updated to ={ kind: 'infinite' }= form
 
-** TODO Phase 3 — Runtime core :p2:runtime:                                   :PROMPT: /tmp/quackster-41-prompts/03-runtime-core.md
+** IN_PROGRESS Phase 3 — Runtime core :p2:runtime:                           :PROMPT: /tmp/quackster-41-prompts/03-runtime-core.md
 - LinearState + apply() in =api/src/game/state.rs= (replace =todo!()=)
 - advance_policy (AllSubmitted with timer fallback)
 - Per-player lives tracking, elimination at 0
