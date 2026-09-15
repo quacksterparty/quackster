@@ -194,11 +194,11 @@ pub struct LinearRules {
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[cfg_attr(test, ts(export, export_to = "GameConfigs.ts"))]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Lives {
     #[default]
     Infinite,
-    Count(u8),
+    Count { count: u8 },
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, Hash, Default)]
@@ -512,7 +512,7 @@ fn validate_grid_quiz(g: &GridQuizGame) -> garde::Result {
 }
 
 fn validate_linear(g: &LinearGame) -> garde::Result {
-    if let Lives::Count(n) = g.linear_rules.lives
+    if let Lives::Count { count: n } = g.linear_rules.lives
         && !(1..=255).contains(&n)
     {
         return Err(garde::Error::new(format!(
@@ -598,7 +598,7 @@ mod tests {
     fn lives_count_zero_rejected() {
         let mut g = linear_pack_game(None);
         if let GameMode::Linear(ref mut l) = g.mode {
-            l.linear_rules.lives = Lives::Count(0);
+            l.linear_rules.lives = Lives::Count { count: 0 };
         }
         assert!(
             g.validate().unwrap_err().message().contains("1..=255"),
@@ -610,11 +610,11 @@ mod tests {
     fn lives_count_in_range_accepted() {
         let mut g = linear_pack_game(None);
         if let GameMode::Linear(ref mut l) = g.mode {
-            l.linear_rules.lives = Lives::Count(1);
+            l.linear_rules.lives = Lives::Count { count: 1 };
         }
         g.validate().expect("count=1 should pass");
         if let GameMode::Linear(ref mut l) = g.mode {
-            l.linear_rules.lives = Lives::Count(255);
+            l.linear_rules.lives = Lives::Count { count: 255 };
         }
         g.validate().expect("count=255 should pass");
     }
@@ -623,18 +623,18 @@ mod tests {
     fn lives_count_overflow_rejected() {
         let mut g = linear_pack_game(None);
         if let GameMode::Linear(ref mut l) = g.mode {
-            l.linear_rules.lives = Lives::Count(255);
+            l.linear_rules.lives = Lives::Count { count: 255 };
         }
         let mut copy_rules = if let GameMode::Linear(l) = &g.mode {
             l.linear_rules.clone()
         } else {
             unreachable!()
         };
-        copy_rules.lives = Lives::Count(200);
+        copy_rules.lives = Lives::Count { count: 200 };
         // 200 is in range; using 255 already validated above; 256 cannot be
         // constructed from u8 in safe code. This test asserts that the
         // boundary 255 is accepted and that the validator covers it.
-        assert_eq!(copy_rules.lives, Lives::Count(200));
+        assert_eq!(copy_rules.lives, Lives::Count { count: 200 });
     }
 
     #[test]

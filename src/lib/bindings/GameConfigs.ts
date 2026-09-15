@@ -52,6 +52,8 @@ export type Judge = "auto" | "moderator";
  */
 export type LinearGame = { linear_rules: LinearRules, questions: LinearSource, };
 
+export type LinearPreset = "classic" | "blitz" | "survival";
+
 export type LinearQuestionItem = { id: string, variant?: VariantName | null, value: number, };
 
 /**
@@ -63,7 +65,7 @@ export type LinearRules = { lives: Lives, advance_policy: AdvancePolicy, };
 
 export type LinearSource = { "source": "questions", items?: Array<LinearQuestionItem>, } | { "source": "pack", pack_id: string, value_ladder?: Array<number> | null, } | { "source": "filter", filter: PackFilter, value_ladder?: Array<number> | null, };
 
-export type Lives = "infinite" | { "count": number };
+export type Lives = { "kind": "infinite" } | { "kind": "count", count: number, };
 
 /**
  * What happens after a wrong answer.

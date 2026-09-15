@@ -431,7 +431,7 @@ export function draftToWire(d: CurateDraft): ApiGameConfig {
 				}
 			: {
 					kind: 'linear',
-					linear_rules: { lives: 'infinite', advance_policy: 'all_submitted' },
+					linear_rules: { lives: { kind: 'infinite' }, advance_policy: 'all_submitted' },
 					questions: {
 						source: 'questions',
 						items: d.board.items

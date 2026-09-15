@@ -1,0 +1,27 @@
+id: game_blitz
+title: Blitz (Linear)
+description: Speed-bonus scoring (base 500 + up to 500 time bonus, linear curve). Fastest correct answer scores more; infinite lives.
+games:
+  - title: Blitz
+    rules:
+      buzz_policy: open_floor
+      scoring_mode:
+        kind: speed_bonus
+        config:
+          base: 500
+          max_bonus: 500
+          curve: linear
+      lockout_policy: none
+      steal_policy: none
+      judge: auto
+      question_timer_secs: 30
+      answer_timer_secs: 15
+    mode:
+      kind: linear
+      linear_rules:
+        lives:
+          kind: infinite
+        advance_policy: all_submitted
+      questions:
+        source: pack
+        pack_id: pack_school_trivia

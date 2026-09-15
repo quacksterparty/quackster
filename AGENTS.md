@@ -149,6 +149,22 @@ cargo run             # load ../data (validates, logs issues), serve ../build + 
 cargo test
 ```
 
+The shell tool runs from the repo root and ignores any `cwd` argument, so
+every backend command must be prefixed with `cd api && ` (e.g.
+`cd api && cargo test`). Run commands that span both sides (like the
+bindings regen below) with `sh -c '...'` from `api/` so the relative
+`../src/lib/bindings` path works.
+
+Regenerate the TS bindings that land in `src/lib/bindings/`. Use the bacon
+job (press `b`, or `bacon b`) — equivalent one-liner:
+
+```sh
+sh -c 'rm -rf ../src/lib/bindings && cargo test export_bindings'
+```
+
+`ts-rs` only writes, never deletes — the `rm -rf` is required so renamed or
+dropped Rust types don't leave orphan `.ts` files behind.
+
 Planned (not yet implemented): `new-question` scaffolding, Rust JSON Schema
 export for editor YAML LSP.
 
@@ -165,6 +181,16 @@ export for editor YAML LSP.
   brevity. `event_handler` not `eh`, `question_count` not `qc`, `board_config`
   not `bc`. Type narrowing usually makes "shorter" names pointless anyway.
   Applies to Rust, TS, YAML keys, parameter names, locals — everywhere.
+  Holds in closures and lambdas too: prefer `|question| { ... }` over `|q| { ... }`,
+  `|player_score| { ... }` over `|s| { ... }`. The one-letter shortcut loses to a
+  readable name even on a single line — clarity beats terseness every time.
+- **Case follows the side of the stack:** `snake_case` in the Rust backend
+  (variables, functions, modules, file names), `camelCase` in the TypeScript
+  frontend (variables, functions, methods, Svelte 5 runes in `*.svelte.ts`).
+  `PascalCase` for type names, enums, React/Svelte components, and exported
+  contracts on either side. Don't mix — Rust exposes `player_score` over the
+  wire; TS reads it as `playerScore` via the generated `src/lib/bindings/`
+  mappings.
 - **Run commands inside `nix develop`** (or `nix develop -c <cmd>` for one-offs).
   Don't install tools system-wide. Especially required for frontend tests —
   Playwright needs its bundled browsers and we can't `pnpm exec playwright

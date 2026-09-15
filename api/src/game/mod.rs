@@ -13,6 +13,7 @@
 pub mod grants;
 pub mod grid_quiz;
 pub mod judge;
+pub mod presets;
 pub mod project;
 pub mod room;
 pub mod state;

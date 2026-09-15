@@ -1,0 +1,23 @@
+id: game_classic
+title: Classic (Linear)
+description: AllGrade scoring, infinite lives. Every correct answer scores; advance when all players submit.
+games:
+  - title: Classic
+    rules:
+      buzz_policy: open_floor
+      scoring_mode:
+        kind: all_grade
+      lockout_policy: none
+      steal_policy: none
+      judge: auto
+      question_timer_secs: 30
+      answer_timer_secs: 15
+    mode:
+      kind: linear
+      linear_rules:
+        lives:
+          kind: infinite
+        advance_policy: all_submitted
+      questions:
+        source: pack
+        pack_id: pack_school_trivia

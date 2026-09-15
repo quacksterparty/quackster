@@ -200,9 +200,8 @@ mod tests {
         let data_for_room = Arc::clone(&data);
         let game = data
             .games
-            .values()
-            .next()
-            .expect("example dataset has a game")
+            .get("game_school_quiz")
+            .expect("example dataset has game_school_quiz")
             .item
             .clone();
         let code = JoinCode("TEST42".into());
