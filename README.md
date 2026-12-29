@@ -4,11 +4,11 @@
 </h1>
 
 <p align="center">
-  <img alt="status" src="https://img.shields.io/badge/status-pre--alpha-orange?style=for-the-badge" />
-  <img alt="license" src="https://img.shields.io/badge/license-EUPL--1.2-blue?style=for-the-badge" />
-  <img alt="backend" src="https://img.shields.io/badge/backend-Rust%20%2B%20axum-DEA584?style=for-the-badge&logo=rust&logoColor=white" />
-  <img alt="frontend" src="https://img.shields.io/badge/frontend-Svelte%205-FF3E00?style=for-the-badge&logo=svelte&logoColor=white" />
-  <img alt="self-hosted" src="https://img.shields.io/badge/self--hostable-offline%20capable-2EB73E?style=for-the-badge" />
+  <img alt="Status: pre-alpha" src="https://shieldcn.dev/badge/status-pre--alpha-orange.svg?logo=lu:FlaskConical&amp;size=sm" />
+  <img alt="License: EUPL-1.2" src="https://shieldcn.dev/badge/license-EUPL--1.2-blue.svg?logo=lu:Scale&amp;size=sm" />
+  <img alt="Backend: Rust and axum" src="https://shieldcn.dev/badge/backend-Rust%20%2B%20axum-DEA584.svg?logo=rust&amp;size=sm" />
+  <img alt="Frontend: Svelte 5" src="https://shieldcn.dev/badge/frontend-Svelte%205-FF3E00.svg?logo=svelte&amp;size=sm" />
+  <img alt="Self-hostable, offline capable" src="https://shieldcn.dev/badge/self--hostable-offline%20capable-2EB73E.svg?logo=lu:House&amp;size=sm" />
 </p>
 
 Self-hostable, multi-gamemode, open quiz platform. Think Kahoot, but
